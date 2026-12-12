@@ -198,7 +198,7 @@ struct CalibrationView: View {
                     }
                 }
                 HStack {
-                    Slider(value: $appState.settings.pinchThreshold, in: 0.18...0.55)
+                    Slider(value: $appState.settings.pinchThreshold, in: 0.10...0.40)
                     Button("Auto-Tune") {
                         appState.settings.pinchThreshold = appState.calibrationManager.recommendedPinchThreshold(
                             fallback: appState.settings.pinchThreshold

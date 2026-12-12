@@ -37,13 +37,13 @@ struct SettingsView: View {
                 sliderRow(
                     "Pinch Threshold",
                     value: $appState.settings.pinchThreshold,
-                    range: 0.18...0.55,
+                    range: 0.10...0.40,
                     format: "%.2f"
                 )
                 sliderRow(
                     "Drag Hold Duration (s)",
                     value: $appState.settings.dragHoldDuration,
-                    range: 0.10...0.45,
+                    range: 0.15...0.60,
                     format: "%.2fs"
                 )
                 sliderRow(

@@ -67,11 +67,11 @@ public struct CalibrationManager: Sendable {
     }
 
     /// Computes a stable pinch threshold above the observed closed-pinch ratio.
-    public func recommendedPinchThreshold(fallback: Double = 0.35) -> Double {
+    public func recommendedPinchThreshold(fallback: Double = 0.20) -> Double {
         guard let minRatio = minimumObservedPinchRatio else {
             return fallback
         }
-        return min(max(minRatio * 1.45, 0.20), 0.55)
+        return min(max(minRatio * 1.35, 0.12), 0.35)
     }
 
     private func enforceMinimumSpan(_ bounds: CalibrationRegion) -> CalibrationRegion {

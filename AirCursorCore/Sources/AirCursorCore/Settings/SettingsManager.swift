@@ -7,7 +7,7 @@ public final class SettingsManager {
 
     public init(
         defaults: UserDefaults = .standard,
-        storageKey: String = "com.aircursor.settings"
+        storageKey: String = "com.aircursor.settings.v2"
     ) {
         self.defaults = defaults
         self.storageKey = storageKey
