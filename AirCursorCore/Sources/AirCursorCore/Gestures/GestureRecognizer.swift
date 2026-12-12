@@ -6,7 +6,6 @@ public enum HandPose: String, Sendable, Equatable {
     case leftPinch
     case rightPinch
     case twoFingerScroll
-    case openPalm
 }
 
 /// Interprets hand landmarks and runs the deterministic gesture finite state machine.
@@ -25,15 +24,15 @@ public struct GestureRecognizer: Sendable {
 
     private var candidatePose: HandPose?
     private var candidatePoseStartTimestamp: TimeInterval?
+    private var bothPalmsStartTimestamp: TimeInterval?
     private var lastScrollY: Double?
 
-    private let hysteresisMultiplier = 1.35
+    private let hysteresisMultiplier = 1.20
     private let minPinchClickDuration: TimeInterval = 0.03
     private let rightPinchDwell: TimeInterval = 0.05
     private let rightClickCooldown: TimeInterval = 0.35
     private let postDragCooldown: TimeInterval = 0.15
-    private let palmPauseDwell: TimeInterval = 0.25
-    private let resumeFromPauseDwell: TimeInterval = 0.15
+    private let bothPalmsStopDwell: TimeInterval = 0.25
     private let scrollEnterDwell: TimeInterval = 0.10
 
     public init(initialState: GestureState = .idle) {
@@ -84,17 +83,8 @@ public struct GestureRecognizer: Sendable {
         return distance(thumb.location, middle.location) / scale
     }
 
-    public func classifyPose(
-        for observation: HandObservation,
-        settings: AppSettings,
-        currentlyPinchingLeft: Bool = false
-    ) -> HandPose {
-        let enterThreshold = settings.pinchThreshold
-        let leftThreshold = currentlyPinchingLeft ? enterThreshold * hysteresisMultiplier : enterThreshold
-
-        let thumbIndex = thumbIndexPinchRatio(for: observation)
-        let thumbMiddle = thumbMiddlePinchRatio(for: observation)
-
+    /// Returns true when all five digits are extended and not pinching.
+    public func isOpenPalm(_ observation: HandObservation, settings: AppSettings) -> Bool {
         let indexExtended = isFingerExtended(
             wrist: observation.wrist,
             mcp: observation.indexMCP,
@@ -119,21 +109,27 @@ public struct GestureRecognizer: Sendable {
             pip: observation.littlePIP,
             tip: observation.littleTip
         )
-
-        let ringCurled = isFingerCurled(
-            wrist: observation.wrist,
-            mcp: observation.ringMCP,
-            pip: observation.ringPIP,
-            tip: observation.ringTip
-        )
-        let littleCurled = isFingerCurled(
-            wrist: observation.wrist,
-            mcp: observation.littleMCP,
-            pip: observation.littlePIP,
-            tip: observation.littleTip
-        )
-
         let thumbExtended = isThumbExtended(observation: observation)
+        let thumbIndex = thumbIndexPinchRatio(for: observation) ?? 1.0
+
+        return thumbExtended
+            && indexExtended
+            && middleExtended
+            && ringExtended
+            && littleExtended
+            && thumbIndex > settings.pinchThreshold * hysteresisMultiplier
+    }
+
+    public func classifyPose(
+        for observation: HandObservation,
+        settings: AppSettings,
+        currentlyPinchingLeft: Bool = false
+    ) -> HandPose {
+        let enterThreshold = settings.pinchThreshold
+        let leftThreshold = currentlyPinchingLeft ? enterThreshold * hysteresisMultiplier : enterThreshold
+
+        let thumbIndex = thumbIndexPinchRatio(for: observation)
+        let thumbMiddle = thumbMiddlePinchRatio(for: observation)
 
         // Left pinch takes priority while already pinching or clearly below threshold.
         if let thumbIndex, thumbIndex <= leftThreshold {
@@ -148,10 +144,30 @@ public struct GestureRecognizer: Sendable {
             return .rightPinch
         }
 
-        // Open palm: all 5 digits extended.
-        if thumbExtended && indexExtended && middleExtended && ringExtended && littleExtended {
-            return .openPalm
-        }
+        let indexExtended = isFingerExtended(
+            wrist: observation.wrist,
+            mcp: observation.indexMCP,
+            pip: observation.indexPIP,
+            tip: observation.indexTip
+        )
+        let middleExtended = isFingerExtended(
+            wrist: observation.wrist,
+            mcp: observation.middleMCP,
+            pip: observation.middlePIP,
+            tip: observation.middleTip
+        )
+        let ringCurled = isFingerCurled(
+            wrist: observation.wrist,
+            mcp: observation.ringMCP,
+            pip: observation.ringPIP,
+            tip: observation.ringTip
+        )
+        let littleCurled = isFingerCurled(
+            wrist: observation.wrist,
+            mcp: observation.littleMCP,
+            pip: observation.littlePIP,
+            tip: observation.littleTip
+        )
 
         // Two-finger scroll: index + middle extended while ring + little curled.
         if indexExtended && middleExtended && ringCurled && littleCurled {
@@ -165,6 +181,7 @@ public struct GestureRecognizer: Sendable {
 
     public mutating func process(
         observation: HandObservation?,
+        secondaryObservation: HandObservation? = nil,
         trackingStatus: TrackingStatus,
         at timestamp: TimeInterval,
         settings: AppSettings
@@ -197,46 +214,45 @@ public struct GestureRecognizer: Sendable {
                 state = .trackingLost
                 return GestureOutput(state: state, shouldMoveCursor: false, events: events)
             }
-            return handleTrackedObservation(observation, at: timestamp, settings: settings)
+            return handleTrackedObservation(
+                observation,
+                secondaryObservation: secondaryObservation,
+                at: timestamp,
+                settings: settings
+            )
         }
     }
 
     private mutating func handleTrackedObservation(
         _ observation: HandObservation,
+        secondaryObservation: HandObservation?,
         at timestamp: TimeInterval,
         settings: AppSettings
     ) -> GestureOutput {
+        // Two open palms held together trigger emergency stop across any active state.
+        if let secondaryObservation,
+           isTwoOpenPalms(primary: observation, secondary: secondaryObservation, settings: settings) {
+            if let start = bothPalmsStartTimestamp {
+                if timestamp - start >= bothPalmsStopDwell {
+                    var events = releaseDragIfNeeded()
+                    events.append(.emergencyStop)
+                    clearTimers()
+                    state = .emergencyStop
+                    return GestureOutput(state: state, shouldMoveCursor: false, events: events)
+                }
+            } else {
+                bothPalmsStartTimestamp = timestamp
+            }
+            return GestureOutput(state: state, shouldMoveCursor: false)
+        }
+        bothPalmsStartTimestamp = nil
+
         let isLeftPinchingState = (state == .pinchPending || state == .dragging)
         let pose = classifyPose(
             for: observation,
             settings: settings,
             currentlyPinchingLeft: isLeftPinchingState
         )
-
-        if state == .paused {
-            if pose != .openPalm && dwellSatisfied(for: pose, at: timestamp, required: resumeFromPauseDwell) {
-                state = .cursorControl
-                resetPoseCandidate()
-                return GestureOutput(state: state, shouldMoveCursor: true)
-            }
-            if pose == .openPalm {
-                resetPoseCandidate()
-            }
-            return GestureOutput(state: state, shouldMoveCursor: false)
-        }
-
-        // Open palm pauses cursor/scroll output after dwell.
-        if pose == .openPalm {
-            if dwellSatisfied(for: .openPalm, at: timestamp, required: palmPauseDwell) {
-                let events = releaseDragIfNeeded()
-                pinchStartTimestamp = nil
-                lastScrollY = nil
-                state = .paused
-                resetPoseCandidate()
-                return GestureOutput(state: state, shouldMoveCursor: false, events: events)
-            }
-            return GestureOutput(state: state, shouldMoveCursor: state == .cursorControl)
-        }
 
         switch state {
         case .idle, .trackingLost:
@@ -256,7 +272,7 @@ public struct GestureRecognizer: Sendable {
         case .scrollMode:
             return handleScrollMode(pose, observation: observation, at: timestamp, settings: settings)
 
-        case .paused, .emergencyStop:
+        case .emergencyStop:
             return GestureOutput(state: state, shouldMoveCursor: false)
         }
     }
@@ -302,7 +318,7 @@ public struct GestureRecognizer: Sendable {
             }
             return GestureOutput(state: .cursorControl, shouldMoveCursor: true)
 
-        case .pointing, .openPalm:
+        case .pointing:
             resetRightPinch()
             resetPoseCandidate()
             return GestureOutput(state: .cursorControl, shouldMoveCursor: true)
@@ -395,6 +411,18 @@ public struct GestureRecognizer: Sendable {
 
     // MARK: - Private Helpers
 
+    private func isTwoOpenPalms(
+        primary: HandObservation,
+        secondary: HandObservation,
+        settings: AppSettings
+    ) -> Bool {
+        if let w1 = primary.wrist?.location, let w2 = secondary.wrist?.location,
+           distance(w1, w2) < 0.12 {
+            return false
+        }
+        return isOpenPalm(primary, settings: settings) && isOpenPalm(secondary, settings: settings)
+    }
+
     private mutating func releaseDragIfNeeded() -> [GestureEvent] {
         guard isMouseButtonHeld else { return [] }
         isMouseButtonHeld = false
@@ -405,6 +433,7 @@ public struct GestureRecognizer: Sendable {
         pinchStartTimestamp = nil
         lastClickTimestamp = nil
         awaitingDoubleClick = false
+        bothPalmsStartTimestamp = nil
         lastScrollY = nil
         resetRightPinch()
         resetPoseCandidate()

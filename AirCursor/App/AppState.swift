@@ -13,6 +13,7 @@ final class AppState {
     var trackingStatus: TrackingStatus = .inactive
     var gestureState: GestureState = .idle
     var latestObservation: HandObservation?
+    var latestSecondaryObservation: HandObservation?
     var latestCursorPoint: NormalizedPoint?
     var latestPinchRatio: Double?
     var trackingFPS: Double = 0
@@ -108,6 +109,7 @@ final class AppState {
         scrollController.reset()
         isTracking = false
         latestObservation = nil
+        latestSecondaryObservation = nil
         latestCursorPoint = nil
         latestPinchRatio = nil
         trackingFPS = 0
@@ -134,6 +136,7 @@ final class AppState {
 
     private func handleFrameResult(_ result: FrameTrackingResult) {
         let observation: HandObservation?
+        let secondaryObservation: HandObservation?
         let timestamp: TimeInterval
 
         switch result {
@@ -141,10 +144,12 @@ final class AppState {
             return
         case .noHand(let ts):
             observation = nil
+            secondaryObservation = nil
             timestamp = ts
-        case .detected(let hand):
-            observation = hand
-            timestamp = hand.timestamp
+        case .detected(let primary, let secondary):
+            observation = primary
+            secondaryObservation = secondary
+            timestamp = primary.timestamp
         }
 
         if let prev = lastFrameTimestamp, timestamp > prev {
@@ -156,6 +161,7 @@ final class AppState {
         let health = trackingLossMonitor.update(observation: observation, at: timestamp)
         trackingStatus = health.status
         latestObservation = health.observation
+        latestSecondaryObservation = health.status == .tracking ? secondaryObservation : nil
 
         if let obs = health.observation {
             latestPinchRatio = gestureRecognizer.thumbIndexPinchRatio(for: obs)
@@ -166,6 +172,7 @@ final class AppState {
         let previousState = gestureState
         let output = gestureRecognizer.process(
             observation: health.observation,
+            secondaryObservation: latestSecondaryObservation,
             trackingStatus: health.status,
             at: timestamp,
             settings: settings
@@ -184,7 +191,7 @@ final class AppState {
         }
 
         if output.shouldMoveCursor, let indexTip = health.observation?.indexTip {
-            if previousState == .scrollMode || previousState == .paused {
+            if previousState == .scrollMode {
                 landmarkProcessor.reset()
             }
             let cursorPoint = landmarkProcessor.processCursorPoint(
@@ -225,6 +232,8 @@ final class AppState {
                 at: timestamp,
                 sensitivity: settings.scrollSensitivity
             )
+        case .emergencyStop:
+            emergencyStop()
         }
     }
 }

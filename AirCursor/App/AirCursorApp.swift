@@ -61,13 +61,9 @@ struct AirCursorApp: App {
     }
 
     private var menuBarIconName: String {
-        switch appState.gestureState {
-        case .emergencyStop:
-            "hand.raised.slash.fill"
-        case .paused:
-            "pause.circle.fill"
-        default:
-            appState.isTracking ? "hand.raised.fill" : "hand.raised"
+        if appState.gestureState == .emergencyStop {
+            return "hand.raised.slash.fill"
         }
+        return appState.isTracking ? "hand.raised.fill" : "hand.raised"
     }
 }

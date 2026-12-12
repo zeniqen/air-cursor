@@ -8,20 +8,21 @@ import Vision
 enum FrameTrackingResult: Sendable {
     case skipped
     case noHand(timestamp: TimeInterval)
-    case detected(HandObservation)
+    case detected(primary: HandObservation, secondary: HandObservation?)
 }
 
-/// Executes single-hand Vision pose detection synchronously on the capture queue.
+/// Executes Vision hand-pose detection (up to two hands) synchronously on the capture queue.
 nonisolated final class HandTrackingEngine: Sendable {
     private static let logger = Logger(subsystem: "com.aircursor.app", category: "HandTracking")
 
     private struct State: ~Copyable {
         var isProcessing = false
+        var lastPrimaryWrist: AirCursorCore.NormalizedPoint?
         let request: VNDetectHumanHandPoseRequest
 
         init() {
             let req = VNDetectHumanHandPoseRequest()
-            req.maximumHandCount = 1
+            req.maximumHandCount = 2
             self.request = req
         }
     }
@@ -30,12 +31,12 @@ nonisolated final class HandTrackingEngine: Sendable {
     private let state = Mutex(State())
 
     func process(sampleBuffer: CMSampleBuffer, minimumConfidence: Float) -> FrameTrackingResult {
-        let acquired = state.withLock { state -> VNDetectHumanHandPoseRequest? in
+        let acquired = state.withLock { state -> (VNDetectHumanHandPoseRequest, AirCursorCore.NormalizedPoint?)? in
             guard !state.isProcessing else { return nil }
             state.isProcessing = true
-            return state.request
+            return (state.request, state.lastPrimaryWrist)
         }
-        guard let request = acquired else { return .skipped }
+        guard let (request, lastWrist) = acquired else { return .skipped }
         defer { state.withLock { $0.isProcessing = false } }
 
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
@@ -46,17 +47,53 @@ nonisolated final class HandTrackingEngine: Sendable {
             try handler.perform([request])
         } catch {
             Self.logger.error("Vision hand pose request failed: \(error.localizedDescription, privacy: .public)")
+            state.withLock { $0.lastPrimaryWrist = nil }
             return .noHand(timestamp: timestamp)
         }
 
-        guard
-            let observation = request.results?.first,
-            let hand = extractObservation(from: observation, timestamp: timestamp, minimumConfidence: minimumConfidence)
-        else {
+        let hands = (request.results ?? []).compactMap {
+            extractObservation(from: $0, timestamp: timestamp, minimumConfidence: minimumConfidence)
+        }
+
+        guard let (primary, secondary) = selectPrimaryAndSecondary(from: hands, lastPrimaryWrist: lastWrist) else {
+            state.withLock { $0.lastPrimaryWrist = nil }
             return .noHand(timestamp: timestamp)
         }
 
-        return .detected(hand)
+        state.withLock { $0.lastPrimaryWrist = primary.wrist?.location }
+        return .detected(primary: primary, secondary: secondary)
+    }
+
+    private func selectPrimaryAndSecondary(
+        from hands: [HandObservation],
+        lastPrimaryWrist: AirCursorCore.NormalizedPoint?
+    ) -> (HandObservation, HandObservation?)? {
+        guard !hands.isEmpty else { return nil }
+        if hands.count == 1 {
+            return (hands[0], nil)
+        }
+
+        let first = hands[0]
+        let second = hands[1]
+
+        // Discard duplicate overlapping detections on the same hand.
+        if let w1 = first.wrist?.location, let w2 = second.wrist?.location,
+           hypot(w1.x - w2.x, w1.y - w2.y) < 0.10 {
+            let preferred = first.visibleLandmarks.count >= second.visibleLandmarks.count ? first : second
+            return (preferred, nil)
+        }
+
+        if let lastWrist = lastPrimaryWrist,
+           let w1 = first.wrist?.location,
+           let w2 = second.wrist?.location {
+            let d1 = hypot(w1.x - lastWrist.x, w1.y - lastWrist.y)
+            let d2 = hypot(w2.x - lastWrist.x, w2.y - lastWrist.y)
+            return d1 <= d2 ? (first, second) : (second, first)
+        }
+
+        return first.visibleLandmarks.count >= second.visibleLandmarks.count
+            ? (first, second)
+            : (second, first)
     }
 
     private func extractObservation(
@@ -73,7 +110,7 @@ nonisolated final class HandTrackingEngine: Sendable {
                 return nil
             }
             return TrackedLandmark(
-                location: NormalizedPoint(x: point.location.x, y: point.location.y),
+                location: AirCursorCore.NormalizedPoint(x: point.location.x, y: point.location.y),
                 confidence: point.confidence
             )
         }

@@ -45,6 +45,7 @@ struct DashboardView: View {
                     CameraPreviewView(session: appState.cameraManager.session)
                     HandLandmarkOverlayView(
                         observation: appState.latestObservation,
+                        secondaryObservation: appState.latestSecondaryObservation,
                         trackingStatus: appState.trackingStatus,
                         calibrationRegion: appState.settings.calibrationRegion
                     )

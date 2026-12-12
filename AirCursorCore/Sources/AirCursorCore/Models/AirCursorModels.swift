@@ -121,7 +121,6 @@ public enum GestureState: String, Sendable, Equatable, CaseIterable {
     case scrollMode = "SCROLL_MODE"
     case pinchPending = "PINCH_PENDING"
     case dragging = "DRAGGING"
-    case paused = "PAUSED"
     case trackingLost = "TRACKING_LOST"
     case emergencyStop = "EMERGENCY_STOP"
 }
@@ -134,6 +133,7 @@ public enum GestureEvent: Sendable, Equatable {
     case beginDrag
     case endDrag
     case scroll(deltaY: Double)
+    case emergencyStop
 }
 
 /// Output produced by evaluating one frame through the gesture state machine.
@@ -194,7 +194,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
     public static let `default` = AppSettings(
         cursorSensitivity: 1.0,
         scrollSensitivity: 1.0,
-        pinchThreshold: 0.35,
+        pinchThreshold: 0.20,
         smoothingMinCutoff: 1.2,
         smoothingBeta: 0.01,
         deadZoneRadius: 0.002,
@@ -202,7 +202,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
         calibrationRegion: .default,
         rightClickMapping: .thumbMiddlePinch,
         doubleClickInterval: 0.45,
-        dragHoldDuration: 0.20
+        dragHoldDuration: 0.32
     )
 
     public init(
@@ -216,7 +216,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
         calibrationRegion: CalibrationRegion,
         rightClickMapping: RightClickMapping = .thumbMiddlePinch,
         doubleClickInterval: Double = 0.45,
-        dragHoldDuration: Double = 0.20
+        dragHoldDuration: Double = 0.32
     ) {
         self.cursorSensitivity = cursorSensitivity
         self.scrollSensitivity = scrollSensitivity
