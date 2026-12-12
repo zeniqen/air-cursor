@@ -149,10 +149,6 @@ struct GestureRecognizerTests {
         let extIndexTip = landmark(0.45, 0.60)
         let extMiddlePIP = landmark(0.50, 0.45)
         let extMiddleTip = landmark(0.50, 0.60)
-        let extRingPIP = landmark(0.55, 0.45)
-        let extRingTip = landmark(0.55, 0.60)
-        let extLittlePIP = landmark(0.60, 0.45)
-        let extLittleTip = landmark(0.60, 0.60)
 
         let curlMiddlePIP = landmark(0.50, 0.35)
         let curlMiddleTip = landmark(0.50, 0.25)
@@ -241,26 +237,29 @@ struct GestureRecognizerTests {
                 littlePIP: curlLittlePIP,
                 littleMCP: littleMCP
             )
-        case .openPalm:
-            return HandObservation(
-                timestamp: timestamp,
-                wrist: wrist,
-                thumbTip: extThumbTip,
-                thumbIP: extThumbIP,
-                indexTip: extIndexTip,
-                indexPIP: extIndexPIP,
-                indexMCP: indexMCP,
-                middleTip: extMiddleTip,
-                middlePIP: extMiddlePIP,
-                middleMCP: middleMCP,
-                ringTip: extRingTip,
-                ringPIP: extRingPIP,
-                ringMCP: ringMCP,
-                littleTip: extLittleTip,
-                littlePIP: extLittlePIP,
-                littleMCP: littleMCP
-            )
         }
+    }
+
+    private func makeOpenPalmHand(wristX: Double = 0.50, timestamp: TimeInterval) -> HandObservation {
+        let dx = wristX - 0.50
+        return HandObservation(
+            timestamp: timestamp,
+            wrist: landmark(0.50 + dx, 0.10),
+            thumbTip: landmark(0.30 + dx, 0.30),
+            thumbIP: landmark(0.38 + dx, 0.22),
+            indexTip: landmark(0.45 + dx, 0.60),
+            indexPIP: landmark(0.45 + dx, 0.45),
+            indexMCP: landmark(0.45 + dx, 0.30),
+            middleTip: landmark(0.50 + dx, 0.60),
+            middlePIP: landmark(0.50 + dx, 0.45),
+            middleMCP: landmark(0.50 + dx, 0.30),
+            ringTip: landmark(0.55 + dx, 0.60),
+            ringPIP: landmark(0.55 + dx, 0.45),
+            ringMCP: landmark(0.55 + dx, 0.30),
+            littleTip: landmark(0.60 + dx, 0.60),
+            littlePIP: landmark(0.60 + dx, 0.45),
+            littleMCP: landmark(0.60 + dx, 0.30)
+        )
     }
 
     @Test func `pinch ratio is scale normalized by palm size`() throws {
@@ -314,7 +313,7 @@ struct GestureRecognizerTests {
         let settings = AppSettings.default
 
         _ = recognizer.process(observation: makeHand(pose: .leftPinch, timestamp: 1.00), trackingStatus: .tracking, at: 1.00, settings: settings)
-        let dragging = recognizer.process(observation: makeHand(pose: .leftPinch, timestamp: 1.25), trackingStatus: .tracking, at: 1.25, settings: settings)
+        let dragging = recognizer.process(observation: makeHand(pose: .leftPinch, timestamp: 1.35), trackingStatus: .tracking, at: 1.35, settings: settings)
         #expect(dragging.state == .dragging)
         #expect(dragging.shouldMoveCursor)
         #expect(dragging.events == [.beginDrag])
@@ -347,64 +346,73 @@ struct GestureRecognizerTests {
         #expect(disabledOut.events.isEmpty)
     }
 
-    @Test func `open palm pauses and closed fist does not trigger emergency stop`() {
+    @Test func `single open palm does not pause and both open palms trigger emergency stop`() {
         var recognizer = GestureRecognizer()
         let settings = AppSettings.default
 
-        _ = recognizer.process(observation: makeHand(pose: .openPalm, timestamp: 1.00), trackingStatus: .tracking, at: 1.00, settings: settings)
-        let paused = recognizer.process(observation: makeHand(pose: .openPalm, timestamp: 1.30), trackingStatus: .tracking, at: 1.30, settings: settings)
-        #expect(paused.state == .paused)
-        #expect(!paused.shouldMoveCursor)
+        let palm1 = makeOpenPalmHand(wristX: 0.25, timestamp: 1.00)
+        let singlePalmOut = recognizer.process(observation: palm1, trackingStatus: .tracking, at: 1.00, settings: settings)
+        #expect(singlePalmOut.state == .cursorControl)
+        #expect(singlePalmOut.shouldMoveCursor)
 
-        // Exit pause by pointing for resume dwell.
-        _ = recognizer.process(observation: makeHand(pose: .pointing, timestamp: 1.40), trackingStatus: .tracking, at: 1.40, settings: settings)
-        let resumed = recognizer.process(observation: makeHand(pose: .pointing, timestamp: 1.60), trackingStatus: .tracking, at: 1.60, settings: settings)
-        #expect(resumed.state == .cursorControl)
+        let singlePalmHeld = recognizer.process(observation: makeOpenPalmHand(wristX: 0.25, timestamp: 1.40), trackingStatus: .tracking, at: 1.40, settings: settings)
+        #expect(singlePalmHeld.state == .cursorControl)
+        #expect(singlePalmHeld.shouldMoveCursor)
 
-        // Curling all fingers into a fist must not lock out tracking via emergencyStop.
-        let fist = HandObservation(
-            timestamp: 2.00,
-            wrist: landmark(0.50, 0.10),
-            thumbTip: landmark(0.46, 0.24),
-            thumbIP: landmark(0.44, 0.22),
-            indexTip: landmark(0.45, 0.25),
-            indexPIP: landmark(0.45, 0.35),
-            indexMCP: landmark(0.45, 0.30),
-            middleTip: landmark(0.50, 0.25),
-            middlePIP: landmark(0.50, 0.35),
-            middleMCP: landmark(0.50, 0.30),
-            ringTip: landmark(0.55, 0.25),
-            ringPIP: landmark(0.55, 0.35),
-            ringMCP: landmark(0.55, 0.30),
-            littleTip: landmark(0.60, 0.25),
-            littlePIP: landmark(0.60, 0.35),
-            littleMCP: landmark(0.60, 0.30)
-        )
-        _ = recognizer.process(observation: fist, trackingStatus: .tracking, at: 2.00, settings: settings)
-        let afterFist = recognizer.process(
-            observation: HandObservation(
-                timestamp: 2.25,
-                wrist: fist.wrist,
-                thumbTip: fist.thumbTip,
-                thumbIP: fist.thumbIP,
-                indexTip: fist.indexTip,
-                indexPIP: fist.indexPIP,
-                indexMCP: fist.indexMCP,
-                middleTip: fist.middleTip,
-                middlePIP: fist.middlePIP,
-                middleMCP: fist.middleMCP,
-                ringTip: fist.ringTip,
-                ringPIP: fist.ringPIP,
-                ringMCP: fist.ringMCP,
-                littleTip: fist.littleTip,
-                littlePIP: fist.littlePIP,
-                littleMCP: fist.littleMCP
-            ),
+        // Start a drag, then show both open palms to verify endDrag + emergencyStop.
+        _ = recognizer.process(observation: makeHand(pose: .leftPinch, timestamp: 2.00), trackingStatus: .tracking, at: 2.00, settings: settings)
+        let dragging = recognizer.process(observation: makeHand(pose: .leftPinch, timestamp: 2.35), trackingStatus: .tracking, at: 2.35, settings: settings)
+        #expect(dragging.state == .dragging)
+
+        let leftPalmStart = makeOpenPalmHand(wristX: 0.25, timestamp: 2.40)
+        let rightPalmStart = makeOpenPalmHand(wristX: 0.75, timestamp: 2.40)
+        let pendingStop = recognizer.process(
+            observation: leftPalmStart,
+            secondaryObservation: rightPalmStart,
             trackingStatus: .tracking,
-            at: 2.25,
+            at: 2.40,
             settings: settings
         )
-        #expect(afterFist.state != .emergencyStop)
+        #expect(pendingStop.state == .dragging)
+        #expect(pendingStop.events.isEmpty)
+
+        let stopped = recognizer.process(
+            observation: makeOpenPalmHand(wristX: 0.25, timestamp: 2.70),
+            secondaryObservation: makeOpenPalmHand(wristX: 0.75, timestamp: 2.70),
+            trackingStatus: .tracking,
+            at: 2.70,
+            settings: settings
+        )
+        #expect(stopped.state == .emergencyStop)
+        #expect(stopped.events == [.endDrag, .emergencyStop])
+
+        // Remains locked until explicit reset.
+        let locked = recognizer.process(observation: makeHand(pose: .pointing, timestamp: 2.90), trackingStatus: .tracking, at: 2.90, settings: settings)
+        #expect(locked.state == .emergencyStop)
+        #expect(!locked.shouldMoveCursor)
+    }
+
+    @Test func `near-pinch fingers without touching do not trigger pinch or drag`() {
+        var recognizer = GestureRecognizer()
+        let settings = AppSettings.default
+
+        // palmScale = 0.20; distance(thumbTip, indexTip) = 0.07 -> ratio = 0.35 (close, not touching).
+        let nearPinch = HandObservation(
+            timestamp: 1.00,
+            wrist: landmark(0.50, 0.10),
+            thumbTip: landmark(0.45, 0.53),
+            thumbIP: landmark(0.41, 0.40),
+            indexTip: landmark(0.45, 0.60),
+            indexPIP: landmark(0.45, 0.45),
+            indexMCP: landmark(0.45, 0.30),
+            middleMCP: landmark(0.50, 0.30)
+        )
+        let first = recognizer.process(observation: nearPinch, trackingStatus: .tracking, at: 1.00, settings: settings)
+        let held = recognizer.process(observation: nearPinch, trackingStatus: .tracking, at: 1.50, settings: settings)
+        #expect(first.state == .cursorControl)
+        #expect(held.state == .cursorControl)
+        #expect(held.events.isEmpty)
+        #expect(held.shouldMoveCursor)
     }
 
     @Test func `two finger scroll freezes cursor and emits vertical deltas`() {
@@ -508,7 +516,7 @@ struct CalibrationManagerTests {
         calibration.recordPinchRatio(0.35)
 
         let recommended = calibration.recommendedPinchThreshold()
-        #expect(abs(recommended - 0.29) < 1e-9)
+        #expect(abs(recommended - 0.27) < 1e-9)
     }
 }
 
@@ -533,7 +541,7 @@ struct EdgeCaseTests {
         )
 
         _ = recognizer.process(observation: pinch, trackingStatus: .tracking, at: 1.00, settings: settings)
-        let dragStart = recognizer.process(observation: pinch, trackingStatus: .tracking, at: 1.25, settings: settings)
+        let dragStart = recognizer.process(observation: pinch, trackingStatus: .tracking, at: 1.35, settings: settings)
         #expect(dragStart.events == [.beginDrag])
 
         let stopped = recognizer.process(observation: nil, trackingStatus: .inactive, at: 1.30, settings: settings)
