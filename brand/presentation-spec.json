@@ -1,0 +1,45 @@
+{
+  "brand": "AirCursor",
+  "tagline": "Touchless macOS control, purely local",
+  "brief": "A lightweight native macOS utility for controlling the cursor, clicks, drags, and scrolling through built-in FaceTime camera hand gestures using Apple Vision locally.",
+  "adjectives": [
+    "weightless",
+    "precise",
+    "private",
+    "tactile",
+    "native"
+  ],
+  "criteria": "Distinct from generic tech-blue marks, instantly legible at 16 px in the macOS menu bar, works in one colour, and connects vision tracking with cursor precision.",
+  "industry": "software",
+  "nav": [
+    "Gestures",
+    "Privacy",
+    "Download"
+  ],
+  "brand_color": "#0D8A7E",
+  "tile_color": "#111315",
+  "greyscale": false,
+  "designer": "AirCursor Identity",
+  "round": 2,
+  "concepts": [
+    {
+      "name": "Hover Aperture",
+      "symbol": "source/aircursor-symbol.svg",
+      "lockup": "source/aircursor-logo-horizontal.svg",
+      "symbol_on_tile": "source/aircursor-symbol-on-dark.svg",
+      "lockup_on_dark": "source/aircursor-logo-horizontal-on-dark.svg",
+      "idea": "A broken vision aperture ring opened around a floating 45-degree macOS cursor pointer.",
+      "rationale": [
+        "Pairs Signal Teal (#0D8A7E) and Obsidian Ink (#111315) to separate tracking boundary from active pointer without generic tech-blue clichés",
+        "Holds clean open geometry down to 16 px with a thickened small-size cut for favicons and menu-bar icons",
+        "Custom geometric sans AIRCURSOR wordmark built as pure vector paths with zero font dependencies"
+      ]
+    }
+  ],
+  "recommendation": "Hover Aperture — unifies FaceTime vision tracking, touchless lift, and macOS cursor precision in two shapes.",
+  "next_steps": [
+    "Wire AppIcon.appiconset into AirCursor.xcodeproj",
+    "Use brand/digital/ assets across README, web, and release distribution",
+    "Run a trademark clearance check before public release"
+  ]
+}

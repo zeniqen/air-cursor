@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">AirCursor Symbol (White Reversed)</title>
+  <g id="symbol">
+    <path fill="#FFFFFF" d="M 152.5 42.4 A 95.0 95.0 0 1 1 42.4 152.5 L 77.9 146.2 A 59.0 59.0 0 1 0 146.2 77.9 Z"/>
+    <path fill="#FFFFFF" d="M 25.5 25.5 L 130.8 53.7 L 81.8 81.8 L 53.7 130.8 Z"/>
+  </g>
+</svg>

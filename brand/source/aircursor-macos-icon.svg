@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">AirCursor macOS App Icon</title>
+  <rect x="20" y="20" width="216" height="216" rx="48" fill="#111315"/>
+  <g transform="translate(56.3, 56.3) scale(0.56)">
+  <g id="symbol">
+    <path fill="#2DD4BF" d="M 152.7 41.5 A 96.0 96.0 0 1 1 41.5 152.7 L 78.9 146.1 A 58.0 58.0 0 1 0 146.1 78.9 Z"/>
+    <path fill="#FFFFFF" d="M 24.0 24.0 L 132.6 53.1 L 82.0 82.0 L 53.1 132.6 Z"/>
+  </g>
+  </g>
+</svg>
