@@ -1,3 +1,10 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/source/aircursor-logo-horizontal-on-dark.svg">
+    <img src="brand/source/aircursor-logo-horizontal.svg" alt="AirCursor" height="56">
+  </picture>
+</p>
+
 # AirCursor
 
 Native macOS hand-gesture cursor and scroll controller built with Swift, SwiftUI, AVFoundation, Apple Vision, and CoreGraphics. Runs 100% locally on Apple Silicon with zero cloud calls or frame storage.
