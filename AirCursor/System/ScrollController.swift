@@ -17,7 +17,7 @@ final class ScrollController {
     func scroll(deltaY: Double, at timestamp: TimeInterval, sensitivity: Double) -> Int {
         isActive = true
         let pixelDelta = processor.process(deltaY: deltaY, at: timestamp, sensitivity: sensitivity)
-        guard pixelDelta != 0, AXIsProcessTrusted() else {
+        guard pixelDelta != 0, PermissionManager.isAccessibilityTrustedForAllApps() else {
             return pixelDelta
         }
 

@@ -11,7 +11,7 @@ final class PermissionManager {
 
     func refreshStatuses() {
         cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
-        isAccessibilityTrusted = AXIsProcessTrusted()
+        isAccessibilityTrusted = Self.isAccessibilityTrustedForAllApps()
     }
 
     func requestCameraAccess() async -> Bool {
@@ -21,8 +21,25 @@ final class PermissionManager {
     }
 
     func requestAccessibilityPrompt() {
+        isAccessibilityTrusted = Self.isAccessibilityTrustedForAllApps(prompt: true)
+    }
+
+    static func isAccessibilityTrustedForAllApps(prompt: Bool = false) -> Bool {
+        if #available(macOS 27.3, *) {
+            // macOS 27.3 scopes Accessibility per target app; request all-app control explicitly.
+            var options: [CFString: Any] = [
+                kAXTrustedCheckOptionTargetBundleIdentifier: kAXTrustedCheckTargetAllApplications
+            ]
+            if prompt {
+                options["AXTrustedCheckOptionPrompt" as CFString] = true
+            }
+            return AXIsProcessTrustedWithOptions(options as CFDictionary)
+        }
+        guard prompt else {
+            return AXIsProcessTrusted()
+        }
         let options = ["AXTrustedCheckOptionPrompt" as CFString: true] as CFDictionary
-        isAccessibilityTrusted = AXIsProcessTrustedWithOptions(options)
+        return AXIsProcessTrustedWithOptions(options)
     }
 
     func openAccessibilitySettings() {

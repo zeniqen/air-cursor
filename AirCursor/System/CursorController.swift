@@ -12,7 +12,7 @@ final class CursorController {
 
     @discardableResult
     func moveCursor(toNormalizedPoint point: NormalizedPoint) -> Bool {
-        guard AXIsProcessTrusted() else {
+        guard PermissionManager.isAccessibilityTrustedForAllApps() else {
             return false
         }
 
@@ -75,7 +75,7 @@ final class CursorController {
         at point: CGPoint,
         clickState: Int64? = nil
     ) -> Bool {
-        guard AXIsProcessTrusted() else {
+        guard PermissionManager.isAccessibilityTrustedForAllApps() else {
             return false
         }
         guard let event = CGEvent(
