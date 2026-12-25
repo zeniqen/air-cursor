@@ -21,7 +21,9 @@ final class PermissionManager {
     }
 
     func requestAccessibilityPrompt() {
-        isAccessibilityTrusted = Self.isAccessibilityTrustedForAllApps(prompt: true)
+        guard !Self.isAccessibilityTrustedForAllApps() else { return }
+        _ = Self.isAccessibilityTrustedForAllApps(prompt: true)
+        openAccessibilitySettings()
     }
 
     static func isAccessibilityTrustedForAllApps(prompt: Bool = false) -> Bool {

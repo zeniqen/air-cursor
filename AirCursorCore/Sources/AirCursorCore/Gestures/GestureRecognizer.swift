@@ -83,7 +83,7 @@ public struct GestureRecognizer: Sendable {
         return distance(thumb.location, middle.location) / scale
     }
 
-    /// Returns true when all five digits are extended and not pinching.
+    /// Returns true when the hand is open and not pinching.
     public func isOpenPalm(_ observation: HandObservation, settings: AppSettings) -> Bool {
         let indexExtended = isFingerExtended(
             wrist: observation.wrist,
@@ -109,11 +109,9 @@ public struct GestureRecognizer: Sendable {
             pip: observation.littlePIP,
             tip: observation.littleTip
         )
-        let thumbExtended = isThumbExtended(observation: observation)
         let thumbIndex = thumbIndexPinchRatio(for: observation) ?? 1.0
 
-        return thumbExtended
-            && indexExtended
+        return indexExtended
             && middleExtended
             && ringExtended
             && littleExtended
@@ -416,10 +414,6 @@ public struct GestureRecognizer: Sendable {
         secondary: HandObservation,
         settings: AppSettings
     ) -> Bool {
-        if let w1 = primary.wrist?.location, let w2 = secondary.wrist?.location,
-           distance(w1, w2) < 0.12 {
-            return false
-        }
         return isOpenPalm(primary, settings: settings) && isOpenPalm(secondary, settings: settings)
     }
 
